@@ -1,28 +1,360 @@
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#111827">
-<script>
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("./sw.js");
-  }
-</script>
-
-{
-  "name": "Maths Cal",
-  "short_name": "MathsCal",
-  "start_url": "./index.html",
-  "display": "standalone",
-  "background_color": "#0b0f19",
-  "theme_color": "#111827",
-  "icons": [
-    {
-      "src": "icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png"
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scientific Calculator</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0b0d12;
+      color: #f3f4f6;
+      padding: 12px;
     }
-  ]
-}
+    .calc {
+      width: 100%;
+      max-width: 410px;
+      background: #141822;
+      border: 1px solid #252c3d;
+      border-radius: 22px;
+      padding: 14px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .brand { font-size: 0.85rem; color: #94a3b8; font-weight: 600; }
+    .mode-btn {
+      background: #1e293b;
+      color: #93c5fd;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 4px 12px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .display {
+      background: #0d1017;
+      border: 1px solid #202736;
+      border-radius: 16px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      text-align: right;
+      min-height: 92px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      word-break: break-all;
+    }
+    .expr { font-size: 0.9rem; color: #94a3b8; min-height: 22px; }
+    .result { font-size: 2rem; font-weight: 700; color: #ffffff; }
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+    button.key {
+      height: 50px;
+      border: none;
+      border-radius: 12px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: #1d2332;
+      color: #f1f5f9;
+      transition: transform 0.08s ease;
+    }
+    button.key:active { transform: scale(0.94); }
+    .sci { background: #182235; color: #a5b4fc; font-size: 0.88rem; }
+    .op { background: #22304a; color: #93c5fd; font-size: 1.05rem; }
+    .fn { background: #2a2130; color: #fda4af; }
+    .eq { background: #2563eb; color: #ffffff; font-size: 1.1rem; }
+  </style>
+</head>
+<body>
+  <main class="calc">
+    <div class="top-bar">
+      <span class="brand">Scientific Calc</span>
+      <button class="mode-btn" id="modeBtn">DEG</button>
+    </div>
+
+    <div class="display">
+      <div class="expr" id="expr"></div>
+      <div class="result" id="result">0</div>
+    </div>
+
+    <div class="keys" id="keys">
+      <button class="key sci" data-val="sin(">sin</button>
+      <button class="key sci" data-val="cos(">cos</button>
+      <button class="key sci" data-val="tan(">tan</button>
+      <button class="key fn" data-action="clear">C</button>
+      <button class="key fn" data-action="back">⌫</button>
+
+      <button class="key sci" data-val="log(">log</button>
+      <button class="key sci" data-val="ln(">ln</button>
+      <button class="key sci" data-val="sqrt(">√</button>
+      <button class="key op" data-val="(">(</button>
+      <button class="key op" data-val=")">)</button>
+
+      <button class="key sci" data-val="π">π</button>
+      <button class="key" data-val="7">7</button>
+      <button class="key" data-val="8">8</button>
+      <button class="key" data-val="9">9</button>
+      <button class="key op" data-val="/">÷</button>
+
+      <button class="key sci" data-val="e">e</button>
+      <button class="key" data-val="4">4</button>
+      <button class="key" data-val="5">5</button>
+      <button class="key" data-val="6">6</button>
+      <button class="key op" data-val="*">×</button>
+
+      <button class="key sci" data-val="^">xʸ</button>
+      <button class="key" data-val="1">1</button>
+      <button class="key" data-val="2">2</button>
+      <button class="key" data-val="3">3</button>
+      <button class="key op" data-val="-">−</button>
+
+      <button class="key op" data-val="%">%</button>
+      <button class="key" data-val="0">0</button>
+      <button class="key" data-val=".">.</button>
+      <button class="key eq" data-action="eq">=</button>
+      <button class="key op" data-val="+">+</button>
+    </div>
+  </main>
+
+  <script>
+    const exprEl = document.getElementById("expr");
+    const resultEl = document.getElementById("result");
+    const modeBtn = document.getElementById("modeBtn");
+    let expr = "";
+    let isDeg = true;
+
+    const funcs = ["sin", "cos", "tan", "log", "ln", "sqrt"];
+
+    modeBtn.addEventListener("click", () => {
+      isDeg = !isDeg;
+      modeBtn.textContent = isDeg ? "DEG" : "RAD";
+      updateView();
+    });
+
+    function formatDisplay(s) {
+      return s.replace(/\*/g, "×").replace(/\//g, "÷");
+    }
+
+    function tokenize(input) {
+      const tokens = [];
+      let i = 0;
+      while (i < input.length) {
+        const ch = input[i];
+        if (/\s/.test(ch)) { i++; continue; }
+
+        if (ch === "π") {
+          tokens.push({ type: "num", value: Math.PI });
+          i++; continue;
+        }
+        if (ch === "e") {
+          tokens.push({ type: "num", value: Math.E });
+          i++; continue;
+        }
+
+        if (/[a-z]/i.test(ch)) {
+          let name = "";
+          while (i < input.length && /[a-z]/i.test(input[i])) {
+            name += input[i++];
+          }
+          if (funcs.includes(name)) {
+            tokens.push({ type: "fn", value: name });
+            continue;
+          }
+          throw new Error("Unknown function");
+        }
+
+        if (/[0-9.]/.test(ch)) {
+          let num = "";
+          let dots = 0;
+          while (i < input.length && /[0-9.]/.test(input[i])) {
+            if (input[i] === ".") dots++;
+            if (dots > 1) throw new Error("Invalid number");
+            num += input[i++];
+          }
+          tokens.push({ type: "num", value: parseFloat(num) });
+          continue;
+        }
+
+        if ("+-*/^()%".includes(ch)) {
+          const prev = tokens[tokens.length - 1];
+          const isUnaryMinus =
+            ch === "-" && (!prev || prev.type === "op" || prev.type === "fn" || prev.value === "(");
+          tokens.push({ type: "op", value: isUnaryMinus ? "u-" : ch });
+          i++; continue;
+        }
+        throw new Error("Invalid char");
+      }
+      return tokens;
+    }
+
+    function toRPN(tokens) {
+      const prec = { "u-": 4, "^": 3, "*": 2, "/": 2, "%": 2, "+": 1, "-": 1 };
+      const rightAssoc = { "u-": true, "^": true };
+      const out = [];
+      const stack = [];
+
+      for (const t of tokens) {
+        if (t.type === "num") {
+          out.push(t);
+        } else if (t.type === "fn" || t.value === "(") {
+          stack.push(t);
+        } else if (t.value === ")") {
+          while (stack.length && stack[stack.length - 1].value !== "(") {
+            out.push(stack.pop());
+          }
+          if (!stack.length) throw new Error("Mismatched )");
+          stack.pop();
+          if (stack.length && stack[stack.length - 1].type === "fn") {
+            out.push(stack.pop());
+          }
+        } else {
+          while (stack.length) {
+            const top = stack[stack.length - 1];
+            if (top.value === "(") break;
+            if (top.type === "fn") { out.push(stack.pop()); continue; }
+            const pTop = prec[top.value];
+            const pCur = prec[t.value];
+            if (pTop > pCur || (pTop === pCur && !rightAssoc[t.value])) {
+              out.push(stack.pop());
+            } else break;
+          }
+          stack.push(t);
+        }
+      }
+
+      while (stack.length) {
+        const top = stack.pop();
+        if (top.value === "(") throw new Error("Mismatched (");
+        out.push(top);
+      }
+      return out;
+    }
+
+    function evalRPN(rpn) {
+      const st = [];
+      const toRad = (deg) => (deg * Math.PI) / 180;
+
+      for (const t of rpn) {
+        if (t.type === "num") {
+          st.push(t.value);
+        } else if (t.type === "fn") {
+          if (!st.length) throw new Error("Err");
+          const x = st.pop();
+          let res;
+          switch (t.value) {
+            case "sin": res = Math.sin(isDeg ? toRad(x) : x); break;
+            case "cos": res = Math.cos(isDeg ? toRad(x) : x); break;
+            case "tan": res = Math.tan(isDeg ? toRad(x) : x); break;
+            case "log":
+              if (x <= 0) throw new Error("Err");
+              res = Math.log10(x); break;
+            case "ln":
+              if (x <= 0) throw new Error("Err");
+              res = Math.log(x); break;
+            case "sqrt":
+              if (x < 0) throw new Error("Err");
+              res = Math.sqrt(x); break;
+          }
+          if (!Number.isFinite(res)) throw new Error("Err");
+          st.push(res);
+        } else if (t.value === "u-") {
+          if (!st.length) throw new Error("Err");
+          st.push(-st.pop());
+        } else {
+          if (st.length < 2) throw new Error("Err");
+          const b = st.pop();
+          const a = st.pop();
+          let res;
+          switch (t.value) {
+            case "+": res = a + b; break;
+            case "-": res = a - b; break;
+            case "*": res = a * b; break;
+            case "/":
+              if (b === 0) throw new Error("Div by 0");
+              res = a / b; break;
+            case "%": res = (a * b) / 100; break;
+            case "^": res = Math.pow(a, b); break;
+          }
+          if (!Number.isFinite(res)) throw new Error("Err");
+          st.push(res);
+        }
+      }
+      if (st.length !== 1) throw new Error("Err");
+      return st[0];
+    }
+
+    function autoClose(s) {
+      const open = (s.match(/\(/g) || []).length;
+      const close = (s.match(/\)/g) || []).length;
+      return s + ")".repeat(Math.max(0, open - close));
+    }
+
+    function roundVal(v) {
+      return Math.round(v * 1e10) / 1e10;
+    }
+
+    function calculate() {
+      if (!expr.trim()) return;
+      try {
+        const balanced = autoClose(expr);
+        const val = roundVal(evalRPN(toRPN(tokenize(balanced))));
+        exprEl.textContent = formatDisplay(balanced) + " =";
+        resultEl.textContent = String(val);
+        expr = String(val);
+      } catch {
+        resultEl.textContent = "Error";
+        expr = "";
+      }
+    }
+
+    function updateView() {
+      exprEl.textContent = formatDisplay(expr);
+      if (!expr) { resultEl.textContent = "0"; return; }
+      try {
+        const balanced = autoClose(expr);
+        const val = roundVal(evalRPN(toRPN(tokenize(balanced))));
+        resultEl.textContent = String(val);
+      } catch {
+        // Still typing
+      }
+    }
+
+    document.getElementById("keys").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const val = btn.dataset.val;
+
+      if (action === "clear") {
+        expr = "";
+        exprEl.textContent = "";
+        resultEl.textContent = "0";
+      } else if (action === "back") {
+        const match = expr.match(/(sin\(|cos\(|tan\(|log\(|ln\(|sqrt\()$/);
+        expr = match ? expr.slice(0, -match[0].length) : expr.slice(0, -1);
+        updateView();
+      } else if (action === "eq") {
+        calculate();
+      } else if (val) {
+        expr += val;
+        updateView();
+      }
+    });
+  </script>
+</body>
+</html>
